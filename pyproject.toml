@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "osysctl"
+version = "1.0"
+description = "Offline, strictly read-only Linux kernel sysctl hardening auditor — parses sysctl.conf and sysctl.d with load-order emulation, detects live-vs-persistent drift, applies 60+ rules against CIS, DISA STIG and KSPP, with grading, remediation drop-ins and TXT/MD/JSON/CSV/SARIF export"
+readme = "README.md"
+requires-python = ">=3.8"
+license = { text = "GPL-3.0" }
+authors = [{ name = "khaled.s.haddad" }]
+keywords = ['sysctl', 'kernel', 'hardening', 'audit', 'cis', 'owlsec']
+classifiers = [
+    "Environment :: Console",
+    "Intended Audience :: Information Technology",
+    "License :: OSI Approved :: GNU General Public License v3 (GPLv3)",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Topic :: Security",
+]
+
+[project.urls]
+Homepage = "https://owlsec.org"
+
+[project.scripts]
+OSysctl = "osysctl.entry_point:main"
+
+[tool.setuptools]
+packages = ["osysctl"]

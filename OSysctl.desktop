@@ -1,0 +1,13 @@
+#!/usr/bin/env xdg-open
+
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=OSysctl
+Comment=Offline Linux kernel sysctl hardening auditor (CIS / STIG / KSPP)
+Exec=OSysctl
+Icon=/usr/share/icons/Owl.png
+Terminal=true
+Categories=OCore;
+Keywords=OSysctl;owlsec;security;sysctl;kernel;hardening;cis;stig;kspp;
+StartupNotify=true
