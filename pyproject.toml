@@ -8,7 +8,7 @@ version = "1.0"
 description = "Offline, strictly read-only Linux kernel sysctl hardening auditor — parses sysctl.conf and sysctl.d with load-order emulation, detects live-vs-persistent drift, applies 60+ rules against CIS, DISA STIG and KSPP, with grading, remediation drop-ins and TXT/MD/JSON/CSV/SARIF export"
 readme = "README.md"
 requires-python = ">=3.8"
-license = { text = "GPL-3.0" }
+license = { text = "GPL-3.0-only" }
 authors = [{ name = "khaled.s.haddad" }]
 keywords = ['sysctl', 'kernel', 'hardening', 'audit', 'cis', 'owlsec']
 classifiers = [
