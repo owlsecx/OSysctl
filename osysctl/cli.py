@@ -1,6 +1,16 @@
 
 
 from __future__ import annotations
+from .recognise import known_only
+from .compare import show_diff
+from .compare import read_report
+from .compare import compare_reports
+from .accepted import apply_accepted
+from .accepted import load_accepted
+from .html_report import report_to_html
+from .ui import _strip_ansi
+import io
+import contextlib
 from . import ui
 from .deps import Any, Dict, List, Optional, Path, argparse, json, sys
 from .audit import audit
@@ -36,6 +46,8 @@ _EPILOG = """examples:
   OSysctl --scan --format sarif -o osysctl.sarif --fail-on high
   OSysctl --explain kernel.kptr_restrict
   OSysctl --list-rules --baseline stig
+  OSysctl --scan -o report.html --accept accepted.json
+  OSysctl --compare old.json new.json     two saved JSON reports
   OSysctl --demo                              self-test (exit 3 on missed detection)
 
 exit codes: 0 ok · 1 error · 2 --fail-on / --min-grade gate · 3 regression or demo miss
@@ -62,6 +74,8 @@ def _fmt(report: Dict[str, Any], fmt: str, min_sev: str, show_pass: bool) -> str
         return report_to_md(report, min_sev, show_pass)
     if fmt == "csv":
         return report_to_csv(report, min_sev, show_pass)
+    if fmt == "html":
+        return report_to_html(report, min_sev)
     if fmt == "sarif":
         return report_to_sarif(report, "low" if min_sev in ("info", "pass") else min_sev)
     return report_to_json(report)
@@ -71,7 +85,7 @@ def _guess_format(path: Optional[str]) -> Optional[str]:
         return None
     ext = Path(path).suffix.lower().lstrip(".")
     return {"txt": "txt", "md": "md", "markdown": "md", "json": "json", "csv": "csv",
-            "sarif": "sarif"}.get(ext)
+            "sarif": "sarif", "html": "html"}.get(ext)
 
 def cli_main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(
@@ -101,10 +115,12 @@ def cli_main(argv: Optional[List[str]] = None) -> int:
     out.add_argument("--fail-on-regression", action="store_true", help="exit 3 if --diff regresses")
     out.add_argument("--save-snapshot", nargs="?", const="", metavar="FILE",
                      help="save snapshot (default ~/OSysctl/snapshots)")
-    out.add_argument("--format", choices=list(EXPORTERS), help="report format (txt|md|json|csv|sarif)")
+    out.add_argument("--format", choices=list(EXPORTERS), help="report format (txt|md|json|csv|sarif|html)")
     out.add_argument("--json", action="store_true", help="same as --format json")
     out.add_argument("-o", "--output", metavar="FILE", help="write report to FILE")
     out.add_argument("--show-pass", action="store_true", help="include passing checks")
+    out.add_argument("--accept", metavar="FILE", help="JSON list of accepted findings (see the README)")
+    out.add_argument("--compare", nargs=2, metavar=("OLD.json", "NEW.json"), help="compare two saved reports")
     out.add_argument("-q", "--quiet", action="store_true", help="terse console output")
     out.add_argument("--no-color", action="store_true", help="disable ANSI colours")
     misc = parser.add_argument_group("misc")
@@ -121,8 +137,21 @@ def cli_main(argv: Optional[List[str]] = None) -> int:
     min_sev = args.min_severity or CONFIG.get("min_severity", "info")
     show_pass = args.show_pass or bool(CONFIG.get("show_pass", False))
 
+    fmt = "json" if args.json else (args.format or _guess_format(args.output) or "txt")
+    if args.compare:
+        try:
+            diff = compare_reports(*(read_report(p) for p in args.compare))
+        except (OSError, ValueError) as e:
+            print(f"[ERROR] {e}", file=sys.stderr)
+            return 1
+        return show_diff(diff, fmt, args.output, args.fail_on or "none", _emit)
     if args.demo:
-        return run_demo(quiet=False)
+        if not args.output:
+            return run_demo(quiet=False)
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = run_demo(quiet=False)
+        return _emit(_strip_ansi(buf.getvalue()), args.output) or rc
     if args.list_rules:
         if args.json:
             return _emit(json.dumps(RULES, indent=2), args.output)
@@ -145,6 +174,19 @@ def cli_main(argv: Optional[List[str]] = None) -> int:
         if not Path(c_).expanduser().is_file():
             print(f"[ERROR] --conf {c_}: file not found", file=sys.stderr)
             return 1
+    accepted = []
+    if args.accept or CONFIG.get("accept_file"):
+        try:
+            accepted = load_accepted(args.accept or CONFIG["accept_file"])
+        except (OSError, ValueError) as e:
+            print(f"[ERROR] {e}", file=sys.stderr)
+            return 1
+    skipped: List = []
+    args.conf = known_only(args.conf, skipped)
+    for p, why in skipped:
+        print(f"[ERROR] not graded: {p} ({why})", file=sys.stderr)
+    if skipped and not (args.conf or args.scan or args.root or args.live or args.snapshot):
+        return 1
     scan_system = bool(args.scan or args.root or not args.conf)
     live_override = None
     if args.snapshot:
@@ -165,8 +207,14 @@ def cli_main(argv: Optional[List[str]] = None) -> int:
                 baseline=baseline, live_override=live_override,
                 check_perms=not args.no_perms and bool(CONFIG.get("check_perms", True)))
 
-    fmt = "json" if args.json else (args.format or _guess_format(args.output) or "txt")
-    rc = 0
+    if scan_system and not any(f["entries"] for f in rep["files"]) and not rep["live"]["available"] and not any(
+            (Path(root) / d).is_dir() for d in ("etc", "usr", "run")):
+        print(f"[ERROR] not graded: no Linux file system under {root}", file=sys.stderr)
+        return 1
+    if accepted:
+        rep = apply_accepted(rep, accepted)
+    rep["min_severity"] = min_sev
+    rc = 1 if skipped else 0
     if args.save_snapshot is not None:
         p = save_snapshot(rep, args.save_snapshot or None)
         if p:

@@ -1,6 +1,7 @@
 
 
 from __future__ import annotations
+from .accepted import accepted_text
 from .deps import Any, Dict, List, Optional, textwrap
 from .config import BASELINES
 from .finding_model import CATEGORIES, SEVERITIES, _SEV_COLOR, _SEV_RANK, sev_at_least, sev_label
@@ -184,6 +185,7 @@ def render_report(report: Dict[str, Any], min_sev: str = "info", show_pass: bool
                 print(f"  │      {color(x['fix'], C.GREEN)}")
     print()
     info(f"Audit completed in {report['elapsed']}s — read-only, nothing was modified.")
+    print(accepted_text(report), end="")
 
 def top_actions(report: Dict[str, Any], n: int = 5) -> List[Dict[str, str]]:
     fails = [f for f in report["findings"] if f["status"] == "fail"]

@@ -20,6 +20,7 @@ BASELINES: Dict[str, str] = {
 }
 
 _DEFAULT_CONFIG: Dict[str, Any] = {
+    "accept_file":      "",
     "baseline":      "cis",
     "use_live":      True,
     "min_severity":  "info",

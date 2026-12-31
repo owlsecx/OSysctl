@@ -1,10 +1,12 @@
 
 
 from __future__ import annotations
+from .interactive import module_compare
 from .deps import sys, time
 from .constants import __website__
 from .interactive import module_about, module_demo, module_drift, module_explain, module_file, module_grade, module_matrix, module_overrides, module_remediation, module_root, module_rules, module_settings, module_snapshot, module_system
-from .ui import C, _NO_COLOR, banner, clear, color, err, pause, terminal_width, warn
+from . import ui
+from .ui import C, banner, clear, color, err, pause, terminal_width, warn
 
 # ═══════════════════════════════════════════════════════════════
 # MENU
@@ -23,6 +25,7 @@ _MENU_ITEMS = [
     ("10", C.BLUE,    "Rule Catalogue",      "CIS / STIG / KSPP expectations"),
     ("11", C.BLUE,    "Explain Key",         "rationale, CWE, MITRE, fix"),
     ("12", C.BLUE,    "Self-Test",           "synthetic sysctl.d demo"),
+    ("C",  C.CYAN,    "Compare Reports",     "what is new, what was resolved"),
     ("S",  C.YELLOW,  "Settings",            "baseline, live, severity ..."),
     ("A",  C.YELLOW,  "About",               "version & grading model"),
     ("X",  C.RED,     "Exit",                ""),
@@ -41,6 +44,7 @@ _DISPATCH = {
     "10": module_rules,
     "11": module_explain,
     "12": module_demo,
+    "C":  module_compare,
     "S":  module_settings,
     "A":  module_about,
 }
@@ -50,7 +54,7 @@ def main_menu() -> None:
         clear(); banner()
         for key, clr, label, desc in _MENU_ITEMS:
             desc_s = color(f"─ {desc}", C.DIM) if desc else ""
-            print(f"  {color('['+key+']', clr):<{14 if _NO_COLOR else 23}}{color(f'{label:<20}', C.WHITE)} {desc_s}")
+            print(f"  {color('['+key+']', clr):<{14 if ui._NO_COLOR else 23}}{color(f'{label:<20}', C.WHITE)} {desc_s}")
         print()
         print(color("─" * min(terminal_width(), 70), C.CYAN))
         try:

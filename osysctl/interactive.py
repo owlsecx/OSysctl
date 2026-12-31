@@ -1,6 +1,10 @@
 
 
 from __future__ import annotations
+from .recognise import why_unknown
+from .compare import DIFF_FORMATS, compare_reports, read_report, render_comparison
+from .accepted import load_accepted
+from .accepted import apply_accepted
 from .deps import Any, Dict, Optional, Path, json, re
 from .audit import audit
 from .config import BASELINES, CONFIG, _CONFIG_FILE, _DEFAULT_CONFIG, _SNAP_DIR, save_config
@@ -26,8 +30,18 @@ _LAST: Dict[str, Any] = {"report": None}
 def _remember(rep: Dict[str, Any]) -> None:
     _LAST["report"] = rep
 
+def _without_accepted(rep: Dict[str, Any]) -> Dict[str, Any]:
+    """Leave out what the list of the settings accepts."""
+    if CONFIG.get("accept_file"):
+        try:
+            rep = apply_accepted(rep, load_accepted(CONFIG["accept_file"]))
+        except (OSError, ValueError) as e:
+            err("Accepted list not used: " + str(e))
+    return rep
+
+
 def _run_audit(**kw: Any) -> Dict[str, Any]:
-    return spinner(audit, "Auditing sysctl configuration (read-only) ...", **kw)
+    return _without_accepted(spinner(audit, "Auditing sysctl configuration (read-only) ...", **kw))
 
 def _need_last() -> Optional[Dict[str, Any]]:
     rep = _LAST["report"]
@@ -77,6 +91,9 @@ def module_file() -> None:
     p = Path(raw).expanduser()
     if not p.is_file():
         err("File not found: " + str(p)); return
+    why = why_unknown(p)
+    if why:
+        err("Not graded: " + why); return
     rep = _run_audit(root="/", confs=[str(p)], scan_system=False, use_live=False)
     _remember(rep)
     info("Unset keys are evaluated at typical kernel defaults.")
@@ -190,6 +207,23 @@ def module_snapshot() -> None:
 
 def module_demo() -> None:
     run_demo()
+
+def module_compare() -> None:
+    print_header("Compare two reports")
+    info("Two JSON reports of OSysctl; a line that only moved is no difference.")
+    old = ask("Older report")
+    new = ask("Newer report") if old else ""
+    if not new:
+        err("No path entered.")
+        return
+    try:
+        diff = compare_reports(read_report(old), read_report(new))
+    except (OSError, ValueError) as e:
+        err(str(e))
+        return
+    render_comparison(diff)
+    offer_save(DIFF_FORMATS["html"](diff), "osysctl-comparison.html")
+
 
 def module_settings() -> None:
     while True:
